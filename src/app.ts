@@ -23,9 +23,20 @@ import uploadRoutes from './routes/uploadRoutes.js';
 const app = express();
 const uploadsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../uploads');
 
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error('Origem não permitida pelo CORS.'));
+      }
+    },
     credentials: true,
   })
 );
