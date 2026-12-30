@@ -4,6 +4,7 @@ import {
   login,
   gerarQrLogin,
   consumirQrLogin,
+  getQrLoginImage,
   getPerfil,
   atualizarPerfil,
   alterarPassword,
@@ -21,6 +22,7 @@ const router = Router();
 router.post('/registo', registo);
 router.post('/login', login);
 router.post('/qr-login/consumir', consumirQrLogin);
+router.get('/qr-login/image', getQrLoginImage);
 
 router.get('/me', authenticate, getPerfil);
 router.put('/perfil', authenticate, atualizarPerfil);

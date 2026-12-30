@@ -111,7 +111,8 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 // Gera um código QR temporário (5 min) a partir de uma sessão autenticada para iniciar sessão noutro dispositivo
 export const gerarQrLogin = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const token = crypto.randomBytes(24).toString('hex');
+    // Token mais curto (16 bytes = 32 hex chars) para QR menos denso
+    const token = crypto.randomBytes(16).toString('hex');
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
 
     await QrLoginToken.create({
@@ -122,7 +123,7 @@ export const gerarQrLogin = async (req: AuthRequest, res: Response): Promise<voi
 
     const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
     const loginUrl = `${clientUrl}/login?qrToken=${token}`;
-    const qrDataUrl = await QRCode.toDataURL(loginUrl, { width: 240, margin: 1 });
+    const qrDataUrl = await QRCode.toDataURL(loginUrl, { width: 280, margin: 2, errorCorrectionLevel: 'M' });
 
     res.json({
       token,
@@ -173,6 +174,40 @@ export const consumirQrLogin = async (req: Request, res: Response): Promise<void
     });
   } catch (error: any) {
     res.status(500).json({ mensagem: 'Erro ao validar código QR.', erro: error.message });
+  }
+};
+
+// Serve QR code image for a login token (public endpoint for display)
+export const getQrLoginImage = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { token } = req.query;
+    if (!token || typeof token !== 'string') {
+      res.status(400).json({ mensagem: 'Token obrigatório.' });
+      return;
+    }
+
+    const qrRecord = await QrLoginToken.findOne({ token, usado: false });
+    if (!qrRecord || qrRecord.expiresAt < new Date()) {
+      res.status(401).json({ mensagem: 'Código QR inválido ou expirado.' });
+      return;
+    }
+
+    const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+    const loginUrl = `${clientUrl}/login?qrToken=${token}`;
+    const formato = req.query.formato === 'svg' ? 'svg' : 'png';
+
+    if (formato === 'svg') {
+      const svg = await QRCode.toString(loginUrl, { type: 'svg', width: 280, margin: 2, errorCorrectionLevel: 'M' });
+      res.setHeader('Content-Type', 'image/svg+xml');
+      res.send(svg);
+      return;
+    }
+
+    const buffer = await QRCode.toBuffer(loginUrl, { width: 280, margin: 2, errorCorrectionLevel: 'M' });
+    res.setHeader('Content-Type', 'image/png');
+    res.send(buffer);
+  } catch (error: any) {
+    res.status(500).json({ mensagem: 'Erro ao gerar QR Code.', erro: error.message });
   }
 };
 

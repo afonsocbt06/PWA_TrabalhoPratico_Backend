@@ -116,7 +116,10 @@ export const criarPonto = async (req: AuthRequest, res: Response): Promise<void>
     }
 
     const estadoFinal = req.user!.perfil === 'Utilizador' ? 'Rascunho' : estado || 'Rascunho';
-    const codigoQR = `QR-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    // Formato mais legível: MV-PNT-XXXX (MV = Museu Vivo, PNT = Ponto)
+    const randomPart = crypto.randomBytes(2).toString('hex').toUpperCase();
+    const timestampPart = Date.now().toString(36).toUpperCase().slice(-4);
+    const codigoQR = `MV-PNT-${timestampPart}${randomPart}`;
 
     const ponto = await PontoInteresse.create({
       titulo,
@@ -211,14 +214,14 @@ export const descarregarQrPonto = async (req: AuthRequest, res: Response): Promi
     const targetUrl = `${clientUrl}/obra/${ponto.codigoQR}`;
 
     if (formato === 'png') {
-      const buffer = await QRCode.toBuffer(targetUrl, { width: 400, margin: 2 });
+      const buffer = await QRCode.toBuffer(targetUrl, { width: 512, margin: 2, errorCorrectionLevel: 'M' });
       res.setHeader('Content-Type', 'image/png');
       res.setHeader('Content-Disposition', `attachment; filename="${ponto.codigoQR}.png"`);
       res.send(buffer);
       return;
     }
 
-    const svg = await QRCode.toString(targetUrl, { type: 'svg', width: 400, margin: 2 });
+    const svg = await QRCode.toString(targetUrl, { type: 'svg', width: 512, margin: 2, errorCorrectionLevel: 'M' });
     res.setHeader('Content-Type', 'image/svg+xml');
     res.setHeader('Content-Disposition', `attachment; filename="${ponto.codigoQR}.svg"`);
     res.send(svg);
